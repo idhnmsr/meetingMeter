@@ -11,7 +11,7 @@ Meeting Meter is open-source software under the MIT License. The source files ar
 
 The QR uses the host's LAN address when the host opens localhost. If your computer has several active network adapters, open the app using the Wi-Fi IP directly (for example http://192.168.1.20:3000). Networks that isolate devices may block the connection. To support participants off-network, run the server behind an HTTPS reverse proxy and set PUBLIC_ORIGIN to the external URL.
 
-The host chooses a currency, optionally includes their own annual salary, and starts the timer. The app divides annual salaries by 2,080 working hours. Pausing freezes the cost. New or edited salary entries change the rate from the time they are submitted.
+The host chooses a currency, optionally includes their own monthly salary, and starts the timer. Participants also enter monthly salaries. The app multiplies monthly salary by 12 and divides by 2,080 annual working hours, based on 40 hours per week across 52 weeks. Pausing freezes the cost. New or edited salary entries change the rate from the time they are submitted.
 
 Individual salaries are kept in server memory and cleared when the host ends the meeting. The host sees the combined rate and number of entries. Restarting the server clears meetings. On local Wi-Fi the app uses HTTP. Use HTTPS when collecting real salary data, especially outside a trusted local network.
 

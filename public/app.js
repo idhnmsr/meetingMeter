@@ -1,5 +1,5 @@
 const $ = id => document.getElementById(id);
-const sampleSalaries = [2300, 3200, 4100, 5200, 6400, 7800, 9200, 10800, 12600, 15000];
+const sampleMonthlySalaries = [2300, 3200, 4100, 5200, 6400, 7800, 9200, 10800, 12600, 15000];
 const currencies = ['USD','EUR','GBP','CAD','AUD','INR','JPY','SGD'];
 const roomId = /^\/join\/([\w-]+)$/.exec(location.pathname)?.[1];
 let current, snapshot, stamped, inviteLink, hostSalary, busy, installEvent, revision = 0;
@@ -101,8 +101,8 @@ async function openMeeting(create = false, sample = false) {
         if (currency !== state.currency) {
           await api('/' + id + '/currency', {method:'POST',data:{currency},key});
         }
-        await Promise.all(sampleSalaries.map(salary => api('/' + id + '/join', {
-          method:'POST',data:{currency,salary}
+        await Promise.all(sampleMonthlySalaries.map(monthlySalary => api('/' + id + '/join', {
+          method:'POST',data:{currency,monthlySalary}
         })));
         state = await api('/' + id,{key});
       }
@@ -144,7 +144,7 @@ async function guestPage() {
       $('guest-ok').textContent = '';
       $('submit-salary').disabled = true;
       try {
-        const result = await api(path,{method:'POST',data:{guest,currency:state.currency,salary:$('guest-salary').valueAsNumber}});
+        const result = await api(path,{method:'POST',data:{guest,currency:state.currency,monthlySalary:$('guest-salary').valueAsNumber}});
         guest = result.guest;
         localStorage.setItem(guestKey,guest);
         $('guest-salary').value = '';
@@ -207,14 +207,14 @@ function hostPage() {
   $('cancel').onclick = () => $('salary-dialog').close();
   $('host-form').onsubmit = async event => {
     event.preventDefault();
-    const salary = $('host-salary').valueAsNumber;
-    if (await command('salary',{salary},'salary-error')) {
-      hostSalary = salary;
+    const monthlySalary = $('host-salary').valueAsNumber;
+    if (await command('salary',{monthlySalary},'salary-error')) {
+      hostSalary = monthlySalary;
       $('salary-dialog').close();
     }
   };
   $('remove').onclick = async () => {
-    if (await command('salary',{salary:0},'salary-error')) {
+    if (await command('salary',{monthlySalary:0},'salary-error')) {
       hostSalary = '';
       $('salary-dialog').close();
     }

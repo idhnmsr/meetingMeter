@@ -9,7 +9,7 @@ const QRCode = require('qrcode');
 const port = Number(process.env.PORT || 3000);
 const rooms = new Map();
 const archive = join(__dirname, 'meeting-meter.zip');
-const hours = 2080;
+const annualWorkingHours = 2080;
 const token = () => randomBytes(18).toString('base64url');
 const send = (res, status, data, type = 'application/json') => {
   res.writeHead(status, {'Content-Type': type, 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer', 'X-Content-Type-Options': 'nosniff'});
@@ -25,11 +25,15 @@ async function body(req) {
   return JSON.parse(input || '{}');
 }
 
-function salary(value) {
+function annualSalary(data, {allowZero = false} = {}) {
+  // Keep the original API field in annual units for older clients.
+  const monthly = Object.hasOwn(data, 'monthlySalary');
+  const value = monthly ? data.monthlySalary : data.salary;
+  if (allowZero && value === 0) return 0;
   if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0 || value > 1e10) {
     throw new Error('Enter a salary greater than 0 and no more than 10 billion.');
   }
-  return value;
+  return monthly ? value * 12 : value;
 }
 
 function accrue(room, now) {
@@ -41,7 +45,7 @@ function accrue(room, now) {
 }
 
 function updateRate(room) {
-  room.rate = (room.hostSalary + [...room.guests.values()].reduce((sum, amount) => sum + amount, 0)) / hours;
+  room.rate = (room.hostSalary + [...room.guests.values()].reduce((sum, amount) => sum + amount, 0)) / annualWorkingHours;
 }
 
 function view(room, now) {
@@ -109,7 +113,7 @@ http.createServer(async (req, res) => {
     if (room.status === 'finished') throw new Error('This meeting has ended.');
     if (action === 'join') {
       if (data.currency !== room.currency) throw new Error('The meeting currency changed. Reload this page before submitting.');
-      const amount = salary(data.salary);
+      const amount = annualSalary(data);
       const guest = room.guests.has(data.guest) ? data.guest : token();
       accrue(room, now);
       room.guests.set(guest, amount);
@@ -117,7 +121,7 @@ http.createServer(async (req, res) => {
       return send(res, 200, {guest});
     }
     if (action === 'salary') {
-      const amount = data.salary === 0 ? 0 : salary(data.salary);
+      const amount = annualSalary(data, {allowZero: true});
       accrue(room, now);
       room.hostSalary = amount;
       updateRate(room);
