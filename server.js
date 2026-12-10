@@ -9,7 +9,7 @@ const QRCode = require('qrcode');
 const port = Number(process.env.PORT || 3000);
 const rooms = new Map();
 const archive = join(__dirname, 'meeting-meter.zip');
-const annualWorkingHours = 2080;
+const annualWorkingHours = 52 * 44;
 const minimumGuests = 4;
 const sampleMonthlySalaries = [2300, 3200, 4100, 5200, 6400, 7800, 9200, 10800, 12600, 15000];
 const token = () => randomBytes(18).toString('base64url');
@@ -58,6 +58,7 @@ function view(room, now) {
 
 const pages = {
   '/': ['index.html','text/html; charset=utf-8'],
+  '/room': ['index.html','text/html; charset=utf-8'],
   '/style.css': ['style.css','text/css'],
   '/app.js': ['app.js','text/javascript'],
   '/manifest.webmanifest': ['manifest.webmanifest','application/manifest+json'],

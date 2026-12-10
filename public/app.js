@@ -120,6 +120,11 @@ async function openMeeting(create = false) {
       }
     }
     if (!state) {
+      if (!create) {
+        localStorage.removeItem('meeting.host');
+        location.replace('/');
+        return;
+      }
       state = await api('', {method:'POST'});
       const {id, key} = state;
       current = {id,key};
@@ -179,21 +184,13 @@ async function guestPage() {
   }
 }
 
-function hostPage() {
-  if (isPreview) {
-    $('qr-frame').hidden = true;
-    $('copy').hidden = true;
-    $('preview-download').hidden = false;
-    $('invite-note').textContent = 'Run the downloaded app on the same Wi-Fi as participants to generate a QR code they can scan.';
-  }
-  $('host').hidden = false;
-  $('room-actions').hidden = false;
+function homePage() {
+  $('home').hidden = false;
   $('join-room').onclick = () => {
     $('join-error').textContent = '';
     $('join-dialog').showModal();
   };
   $('join-cancel').onclick = () => $('join-dialog').close();
-  $('room-id').onclick = event => event.target.select();
   $('join-by-id').onsubmit = event => {
     event.preventDefault();
     const id = $('join-id').value.trim();
@@ -203,6 +200,43 @@ function hostPage() {
     }
     location.assign('/join/' + id);
   };
+  $('create-room').onclick = async () => {
+    const button = $('create-room');
+    button.disabled = true;
+    $('home-error').textContent = '';
+    try {
+      const saved = JSON.parse(localStorage.getItem('meeting.host') || 'null');
+      if (saved) {
+        try {
+          await api('/' + saved.id, {key:saved.key});
+          if (!confirm('Delete your existing room and create a new one?')) return;
+          await api('/' + saved.id + '/finish', {method:'POST',data:{},key:saved.key});
+        } catch (error) {
+          if (error.status !== 404) throw error;
+        }
+        localStorage.removeItem('meeting.host');
+      }
+      const {id, key} = await api('', {method:'POST'});
+      localStorage.setItem('meeting.host',JSON.stringify({id,key}));
+      location.assign('/room');
+    } catch (error) {
+      $('home-error').textContent = error.message;
+    } finally {
+      button.disabled = false;
+    }
+  };
+}
+
+function hostPage() {
+  if (isPreview) {
+    $('qr-frame').hidden = true;
+    $('copy').hidden = true;
+    $('preview-download').hidden = false;
+    $('invite-note').textContent = 'Run the downloaded app on the same Wi-Fi as participants to generate a QR code they can scan.';
+  }
+  $('host').hidden = false;
+  $('room-actions').hidden = false;
+  $('room-id').onclick = event => event.target.select();
   $('currency').append(...currencies.map(code => new Option(code,code)));
   $('new').onclick = async () => {
     if (current) {
@@ -280,4 +314,5 @@ function hostPage() {
 }
 
 if (roomId) guestPage();
-else hostPage();
+else if (location.pathname === '/room') hostPage();
+else homePage();
