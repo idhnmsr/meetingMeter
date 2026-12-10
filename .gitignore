@@ -1,0 +1,5 @@
+node_modules/
+meeting-meter.zip
+.env
+.env.*
+npm-debug.log*

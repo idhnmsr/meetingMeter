@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#f8f8fb">
+<title>Meeting Meter</title>
+<link rel="icon" href="/icon-small.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="stylesheet" href="/style.css">
+<script defer src="/app.js"></script>
+</head>
+<body>
+<header class="top"><div class="shell bar">
+<a class="brand" href="/"><span class="logo"><i></i></span>Meeting Meter</a>
+<div class="nav-actions" id="room-actions" hidden><button class="outline small" id="join-room">Join room</button><button class="outline small" id="new">New room</button></div>
+</div></header>
+<main class="shell">
+<section id="host" hidden>
+<div class="intro"><div><h1>Meeting cost tracker</h1><p>See how much your meeting costs, second by second.</p></div>
+<label class="currency">Currency <select id="currency" aria-label="Meeting currency"></select></label></div>
+<div class="grid">
+<section class="meter" aria-labelledby="cost-label">
+<div class="meter-top"><span id="cost-label"><span class="pulse" aria-hidden="true">⌁</span> MEETING COST</span><span id="status" class="status">Ready</span></div>
+<div id="cost" class="cost">$0.00</div>
+<div class="rate"><span id="minute">$0.00</span> / minute</div>
+<div class="meter-footer"><div><span class="metric-label">ELAPSED TIME</span><strong id="elapsed">00:00:00</strong></div><div><span class="metric-label">COMBINED HOURLY RATE</span><strong id="hourly">$0.00</strong></div></div>
+</section>
+<section class="card invite"><div class="card-heading"><span class="tile" aria-hidden="true">▦</span><div><h2>Invite participants</h2><p>Scan to add your salary.</p></div></div>
+<div id="room-id-row" class="room-id" hidden><label for="room-id">Room ID</label><input id="room-id" type="text" readonly></div>
+<div class="qr-frame" id="qr-frame"><img id="qr" width="144" height="144" alt="QR code for the participant salary form"></div>
+<button class="outline copy" id="copy" disabled>Copy invite link <span aria-hidden="true">↗</span></button>
+<a class="primary preview-download" id="preview-download" href="/download" hidden>Download host app</a>
+<p class="invite-note" id="invite-note">Participants can join from their phone.</p></section>
+<section class="card controls"><div class="card-heading"><span class="tile" aria-hidden="true">◷</span><div><h2>Timer controls</h2><p id="timer-hint">Start when the meeting begins.</p></div></div>
+<div class="actions"><button class="primary" id="start" disabled><span aria-hidden="true">▶</span> Start timer</button><button class="outline" id="finish" disabled><span aria-hidden="true">■</span> End meeting</button></div></section>
+<section class="card people"><div class="card-heading"><span class="tile" aria-hidden="true">♙</span><div><h2>Participants</h2><p id="count">0 salary entries</p></div></div>
+<div class="actions"><button class="outline" id="host-edit">＋ Add host salary</button><button class="outline" id="sample">Load 10 sample participants</button></div></section>
+</div>
+<p id="host-error" class="error" role="status"></p>
+<footer><span>Rates are based on 2,080 working hours per year.</span><a id="install" href="/download">Download host app ↓</a></footer>
+<dialog id="salary-dialog"><form id="host-form"><h2>Host salary</h2><p>Include your time in the meeting cost.</p><label>Annual salary <span id="host-unit"></span><input id="host-salary" type="number" min="0.01" max="10000000000" step="0.01" required inputmode="decimal"></label><div class="actions"><button type="button" class="outline" id="cancel">Cancel</button><button type="submit" class="primary">Save salary</button></div><button type="button" class="link" id="remove">Remove salary</button><p class="error" id="salary-error" role="status"></p></form></dialog>
+</section>
+<dialog id="join-dialog">
+<form id="join-by-id"><h2>Join a room</h2><p>Enter the room ID shared by your host.</p>
+<label for="join-id">Room ID</label><input id="join-id" required autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="64">
+<div class="actions"><button class="outline" id="join-cancel" type="button">Cancel</button><button class="primary" type="submit">Join room</button></div><p class="error" id="join-error" role="status"></p>
+</form></dialog>
+<section id="guest" class="guest card" hidden>
+<span class="tile" aria-hidden="true">▦</span><h1>Join the meeting</h1>
+<p id="guest-description">Enter your annual salary to include your time in the meeting cost. The host sees the combined rate.</p>
+<form id="guest-form"><label>Annual salary <span id="guest-unit"></span><input id="guest-salary" type="number" min="0.01" max="10000000000" step="0.01" required inputmode="decimal" placeholder="e.g. 75000"></label><button class="primary" id="submit-salary" disabled>Add my salary</button></form>
+<p class="error" id="guest-error" role="status"></p><p class="success" id="guest-ok" role="status"></p>
+</section>
+</main>
+</body>
+</html>
