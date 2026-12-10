@@ -48,11 +48,12 @@ function accrue(room, now) {
 
 function view(room, now) {
   const extra = room.started === null ? 0 : Math.max(0, (now - room.started) / 1000);
-  const hourly = room.rate;
+  const cost = room.cost + extra * (room.rate ?? 0) / 3600;
+  const precision = room.currency === 'JPY' ? 0 : 2;
   return {
     id: room.id, currency: room.currency, downloadable: existsSync(archive), guests: room.guests,
-    hostIncluded: room.hostIncluded, minimumGuests, sample: room.sample, status: room.status, hourly, elapsed: room.elapsed + extra,
-    cost: hourly === null ? null : room.cost + extra * hourly / 3600
+    hostIncluded: room.hostIncluded, minimumGuests, sample: room.sample, status: room.status, elapsed: room.elapsed + extra,
+    cost: room.rate === null ? null : Number(cost.toFixed(precision))
   };
 }
 

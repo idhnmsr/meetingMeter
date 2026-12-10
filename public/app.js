@@ -19,19 +19,13 @@ function drawClock() {
   const seconds = Math.floor(snapshot.elapsed + extra);
   $('elapsed').textContent = [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60]
     .map(part => String(part).padStart(2,'0')).join(':');
-  if (snapshot.hourly === null) {
-    for (const id of ['cost', 'minute', 'hourly']) $(id).textContent = '—';
-    return;
-  }
-  const money = value => new Intl.NumberFormat(undefined,{style:'currency',currency:snapshot.currency}).format(value);
-  $('cost').textContent = money(snapshot.cost + extra * snapshot.hourly / 3600);
-  $('minute').textContent = money(snapshot.hourly / 60);
-  $('hourly').textContent = money(snapshot.hourly);
 }
 
 function show(state) {
   snapshot = state;
   stamped = performance.now();
+  $('cost').textContent = state.cost === null ? '—' :
+    new Intl.NumberFormat(undefined,{style:'currency',currency:state.currency}).format(state.cost);
   const {status, guests, hostIncluded, currency, minimumGuests} = state;
   $('status').textContent = {ready:'Ready',running:'Running',paused:'Paused',finished:'Ended'}[status];
   $('status').dataset.state = status;
@@ -57,7 +51,7 @@ function show(state) {
   $('invite-note').textContent = state.sample ? 'This sample room uses mock salaries.' : inviteClosed ? 'Salary entry is closed.' : inviteHint;
   $('privacy-note').textContent = status === 'ready'
     ? `Participant totals are shown after the timer starts, with at least ${minimumGuests} participant entries.`
-    : status !== 'finished' && state.hourly === null
+    : status !== 'finished' && state.cost === null
       ? `Cost is hidden because the room has fewer than ${minimumGuests} participant entries.`
       : '';
   $('install').hidden = !state.downloadable && !installEvent;
@@ -77,7 +71,7 @@ function clearRoom(downloadable = snapshot?.downloadable) {
   $('host-error').textContent = '';
   if ($('salary-dialog').open) $('salary-dialog').close();
   show({id:'', currency:'USD', downloadable, guests:0, hostIncluded:false,
-    status:'finished', hourly:null, elapsed:0, cost:null});
+    status:'finished', elapsed:0, cost:null});
 }
 
 async function command(action, data = {}, errorId = 'host-error') {
@@ -310,7 +304,7 @@ function hostPage() {
       if (error.status === 404) clearRoom();
       else $('host-error').textContent = error.message;
     }
-  },1500);
+  },1000);
 }
 
 if (roomId) guestPage();
