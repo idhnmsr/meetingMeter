@@ -69,8 +69,10 @@
 </form></dialog>
 <section id="guest" class="guest card" hidden>
 <span class="tile" aria-hidden="true">▦</span><h1>Join the meeting</h1>
-<p id="guest-description">Enter your monthly basic salary to include your time in the meeting cost. Use basic pay before deductions, excluding allowances and bonuses. No name or account is collected.</p>
-<form id="guest-form"><label>Monthly basic salary <span id="guest-unit"></span><input id="guest-salary" autocomplete="off" type="number" min="0.01" max="10000000000" step="0.01" required inputmode="decimal" placeholder="e.g. 5200"></label><button class="primary" id="submit-salary" disabled>Add my salary</button></form>
+<p id="guest-description">Enter your monthly basic salary to include your time in the meeting cost. Use basic pay before deductions, excluding allowances and bonuses.</p>
+<form id="guest-form"><label>Monthly basic salary <span id="guest-unit"></span><input id="guest-salary" autocomplete="off" type="number" min="0.01" max="10000000000" step="0.01" required inputmode="decimal" placeholder="e.g. 5200" aria-describedby="guest-privacy"></label>
+<p id="guest-privacy"><strong>Salary privacy.</strong> Sharing your salary is optional. BurnRate asks for no name or account and combines salary entries in memory. Closing the room deletes its data. Someone who knows the meeting duration and all the other salary contributions may be able to estimate yours from the total.</p>
+<button class="primary" id="submit-salary" disabled>Add my salary</button></form>
 <p class="error" id="guest-error" role="status"></p><p class="success" id="guest-ok" role="status"></p>
 <div class="guest-result" id="guest-result" hidden><h2>Final meeting cost</h2><strong id="guest-result-value"></strong></div>
 </section>
