@@ -93,7 +93,7 @@ http.createServer(async (req, res) => {
     const page = pages[path] || (/^\/join\/[\w-]+$/.test(path) && pages['/']);
     if (req.method === 'GET' && page) return send(res, 200, await readFile(join(__dirname, 'public', page[0])), page[1]);
     if (req.method === 'POST' && path === '/api/rooms') {
-      const room = {id:token(), key:token(), guests:0, submissions:new Set(), guestAnnualTotal:0, hostSalary:0, hostIncluded:false, sample:false, currency:'USD', status:'ready', started:null, elapsed:0, cost:0, rate:null};
+      const room = {id:token(), key:token(), guests:0, submissions:new Set(), resultWaiters:new Map(), guestAnnualTotal:0, hostSalary:0, hostIncluded:false, sample:false, currency:'USD', status:'ready', started:null, elapsed:0, cost:0, rate:null};
       rooms.set(room.id, room);
       return send(res, 201, {...view(room, Date.now()), key:room.key});
     }
@@ -111,13 +111,35 @@ http.createServer(async (req, res) => {
       return send(res, 200, view(room, Date.now()));
     }
     if (req.method !== 'POST') return send(res, 405, {error:'Method unavailable.'});
-    if (action !== 'join' && !isHost) return send(res, 403, {error:'Host access required.'});
+    if (action !== 'join' && action !== 'result' && !isHost) return send(res, 403, {error:'Host access required.'});
     const data = await body(req);
     if (rooms.get(room.id) !== room) return send(res, 404, {error:'This meeting has closed.'});
     const now = Date.now();
     if (action === 'finish') {
+      const {currency, cost, elapsed} = view(room, now);
+      const summary = {currency, cost};
       rooms.delete(room.id);
-      return send(res, 200, {downloadable:existsSync(archive)});
+      for (const waiter of room.resultWaiters.values()) send(waiter, 200, {summary});
+      room.resultWaiters.clear();
+      return send(res, 200, {summary, elapsed, downloadable:existsSync(archive)});
+    }
+    if (action === 'result') {
+      if (!room.submissions.has(data.submission)) {
+        return send(res, 403, {error:'A salary submission is required to receive the result.'});
+      }
+      if (room.resultWaiters.has(data.submission)) {
+        return send(res, 409, {error:'Already waiting for the result.'});
+      }
+      room.resultWaiters.set(data.submission, res);
+      const timeout = setTimeout(() => {
+        room.resultWaiters.delete(data.submission);
+        send(res, 200, {pending:true});
+      }, 20000);
+      res.once('close', () => {
+        clearTimeout(timeout);
+        if (room.resultWaiters.get(data.submission) === res) room.resultWaiters.delete(data.submission);
+      });
+      return;
     }
     if (action === 'join') {
       if (typeof data.submission !== 'string' || !/^[a-f0-9]{32}$/.test(data.submission)) {

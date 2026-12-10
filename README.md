@@ -15,7 +15,7 @@ Select **Create room** from the homepage to open the host dashboard, or select *
 
 Participant salary submissions are anonymous and are combined immediately in memory. The server keeps a random retry receipt for each submission without linking it to an amount. The host can leave out their salary, enter it using the optional host field, or submit through the room QR as an anonymous participant. Use only one submission method. The app shows one fixed cost total after starting when at least four participant salaries were submitted. The host’s optional contribution does not count toward the minimum. Exact group totals can still reveal information to someone who already knows the other salaries.
 
-Closing the room deletes its in-memory state, including totals, receipts, and host access. The app saves no salary data to disk and has no salary database. Restarting the server clears all rooms. On local Wi-Fi the app uses HTTP. Use HTTPS when collecting real salary data, especially outside a trusted local network.
+At the end, the host and participants who still have their join page connected receive the final combined cost once. The host can copy it to share. The result stays in the open page until it is left or refreshed. Closing the room deletes its in-memory state, including totals, receipts, and host access. The app saves no salary data to disk and has no salary database. Restarting the server clears all rooms. On local Wi-Fi the app uses HTTP. Use HTTPS when collecting real salary data, especially outside a trusted local network.
 
 The browser may offer to install the host dashboard on supported devices when served over HTTPS. This installation is a shortcut to the running server. Participants use their regular browsers.
 

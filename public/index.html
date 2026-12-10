@@ -41,9 +41,9 @@
 <label class="currency">Currency <select id="currency" aria-label="Meeting currency"></select></label></div>
 <div class="grid">
 <section class="meter" aria-labelledby="cost-label">
-<div class="meter-top"><span id="cost-label"><span class="pulse" aria-hidden="true">⌁</span> MEETING COST</span><span id="status" class="status">Ready</span></div>
+<div class="meter-top"><span id="cost-label"><span class="pulse" aria-hidden="true">⌁</span> <span id="cost-label-text">MEETING COST</span></span><span id="status" class="status">Ready</span></div>
 <div id="cost" class="cost">—</div>
-<div class="meter-footer"><div><span class="metric-label">ELAPSED TIME</span><strong id="elapsed">00:00:00</strong></div></div>
+<div class="meter-footer"><div><span class="metric-label">ELAPSED TIME</span><strong id="elapsed">00:00:00</strong></div><button class="outline" id="copy-result" hidden>Copy final cost</button></div>
 </section>
 <section class="card invite"><div class="card-heading"><span class="tile" aria-hidden="true">▦</span><div><h2>Invite participants</h2><p>Scan to add your salary.</p></div></div>
 <div id="room-id-row" class="room-id" hidden><label for="room-id">Room ID</label><input id="room-id" type="text" readonly></div>
@@ -71,6 +71,7 @@
 <p id="guest-description">Enter your monthly basic salary to include your time in the meeting cost. Use basic pay before deductions, excluding allowances and bonuses. No name or account is collected.</p>
 <form id="guest-form"><label>Monthly basic salary <span id="guest-unit"></span><input id="guest-salary" autocomplete="off" type="number" min="0.01" max="10000000000" step="0.01" required inputmode="decimal" placeholder="e.g. 5200"></label><button class="primary" id="submit-salary" disabled>Add my salary</button></form>
 <p class="error" id="guest-error" role="status"></p><p class="success" id="guest-ok" role="status"></p>
+<div class="guest-result" id="guest-result" hidden><h2>Final meeting cost</h2><strong id="guest-result-value"></strong></div>
 </section>
 </main>
 </body>
