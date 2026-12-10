@@ -50,7 +50,7 @@
 <div class="qr-frame" id="qr-frame"><img id="qr" width="144" height="144" alt="QR code for the participant salary form"></div>
 <button class="outline copy" id="copy" disabled>Copy invite link <span aria-hidden="true">↗</span></button>
 <a class="primary preview-download" id="preview-download" href="/download" hidden>Download host app</a>
-<p class="invite-note" id="invite-note">Participants can join from their phone.</p></section>
+<p class="invite-note" id="invite-note">The host can also use this QR to submit anonymously.</p></section>
 <section class="card controls"><div class="card-heading"><span class="tile" aria-hidden="true">◷</span><div><h2>Timer controls</h2><p id="timer-hint">Start when the meeting begins.</p></div></div>
 <div class="actions"><button class="primary" id="start" disabled><span aria-hidden="true">▶</span> Start timer</button><button class="outline" id="finish" disabled><span aria-hidden="true">■</span> End meeting</button></div></section>
 <section class="card people"><div class="card-heading"><span class="tile" aria-hidden="true">♙</span><div><h2>Participants</h2><p id="count">0 salary entries</p></div></div>
@@ -59,7 +59,7 @@
 <p id="privacy-note" class="privacy-note"></p>
 <p id="host-error" class="error" role="status"></p>
 <footer><span>Hourly basic rate = monthly basic salary × 12 ÷ (52 × 44). <a href="https://www.mom.gov.sg/employment-practices/hours-of-work-overtime-and-rest-days" target="_blank" rel="noopener noreferrer">Singapore MOM formula</a></span><a id="install" href="/download">Download host app ↓</a></footer>
-<dialog id="salary-dialog"><form id="host-form"><h2>Host salary</h2><p>Enter your basic pay before deductions, excluding allowances and bonuses.</p><label>Monthly basic salary <span id="host-unit"></span><input id="host-salary" autocomplete="off" type="number" min="0.01" max="10000000000" step="0.01" required inputmode="decimal"></label><div class="actions"><button type="button" class="outline" id="cancel">Cancel</button><button type="submit" class="primary">Save salary</button></div><button type="button" class="link" id="remove">Remove salary</button><p class="error" id="salary-error" role="status"></p></form></dialog>
+<dialog id="salary-dialog"><form id="host-form"><h2>Host salary</h2><p>This is optional. If you already used the room QR, skip this field so your salary is counted once.</p><p>Use basic pay before deductions, excluding allowances and bonuses.</p><label>Monthly basic salary <span id="host-unit"></span><input id="host-salary" autocomplete="off" type="number" min="0.01" max="10000000000" step="0.01" required inputmode="decimal"></label><div class="actions"><button type="button" class="outline" id="cancel">Cancel</button><button type="submit" class="primary">Save salary</button></div><button type="button" class="link" id="remove">Remove salary</button><p class="error" id="salary-error" role="status"></p></form></dialog>
 </section>
 <dialog id="join-dialog">
 <form id="join-by-id"><h2>Join a room</h2><p>Enter the room ID shared by your host.</p>

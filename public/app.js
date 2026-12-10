@@ -34,7 +34,7 @@ function show(state) {
   $('currency').value = currency;
   $('currency').disabled = busy || status !== 'ready' || total > 0;
   $('host-unit').textContent = '(' + currency + ')';
-  $('host-edit').textContent = hostIncluded ? 'Edit host salary' : '＋ Add host salary';
+  $('host-edit').textContent = hostIncluded ? 'Edit host salary' : '＋ Add host salary (optional)';
   $('sample').hidden = total > 0 || status !== 'ready';
   $('sample').disabled = busy;
   $('host-edit').disabled = busy || status !== 'ready';
@@ -47,7 +47,7 @@ function show(state) {
   $('room-id-row').hidden = isPreview || inviteClosed;
   $('copy').disabled = !inviteLink || inviteClosed;
   $('qr').hidden = inviteClosed;
-  const inviteHint = isPreview ? 'Run the downloaded app on the same Wi-Fi as participants to generate a QR code they can scan.' : 'Participants can join from their phone.';
+  const inviteHint = isPreview ? 'Run the downloaded app on the same Wi-Fi as participants to generate a QR code they can scan.' : 'The host can also use this QR to submit anonymously.';
   $('invite-note').textContent = state.sample ? 'This sample room uses mock salaries.' : inviteClosed ? 'Salary entry is closed.' : inviteHint;
   $('privacy-note').textContent = status === 'ready'
     ? `Participant totals are shown after the timer starts, with at least ${minimumGuests} participant entries.`
