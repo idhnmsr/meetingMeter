@@ -10,6 +10,8 @@ const port = Number(process.env.PORT || 3000);
 const rooms = new Map();
 const archive = join(__dirname, 'meeting-meter.zip');
 const annualWorkingHours = 2080;
+const minimumGuests = 4;
+const sampleMonthlySalaries = [2300, 3200, 4100, 5200, 6400, 7800, 9200, 10800, 12600, 15000];
 const token = () => randomBytes(18).toString('base64url');
 const send = (res, status, data, type = 'application/json') => {
   res.writeHead(status, {'Content-Type': type, 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer', 'X-Content-Type-Options': 'nosniff'});
@@ -40,18 +42,18 @@ function accrue(room, now) {
   if (room.started === null) return;
   const seconds = Math.max(0, (now - room.started) / 1000);
   room.elapsed += seconds;
-  room.cost += seconds * room.rate / 3600;
+  room.cost += seconds * (room.rate ?? 0) / 3600;
   room.started = now;
-}
-
-function updateRate(room) {
-  room.rate = (room.hostSalary + [...room.guests.values()].reduce((sum, amount) => sum + amount, 0)) / annualWorkingHours;
 }
 
 function view(room, now) {
   const extra = room.started === null ? 0 : Math.max(0, (now - room.started) / 1000);
-  return { id: room.id, currency: room.currency, downloadable: existsSync(archive), guests: room.guests.size, hostIncluded: room.hostSalary > 0,
-    status: room.status, hourly: room.rate, elapsed: room.elapsed + extra, cost: room.cost + extra * room.rate / 3600 };
+  const hourly = room.rate;
+  return {
+    id: room.id, currency: room.currency, downloadable: existsSync(archive), guests: room.guests,
+    hostIncluded: room.hostIncluded, minimumGuests, sample: room.sample, status: room.status, hourly, elapsed: room.elapsed + extra,
+    cost: hourly === null ? null : room.cost + extra * hourly / 3600
+  };
 }
 
 const pages = {
@@ -89,7 +91,7 @@ http.createServer(async (req, res) => {
     const page = pages[path] || (/^\/join\/[\w-]+$/.test(path) && pages['/']);
     if (req.method === 'GET' && page) return send(res, 200, await readFile(join(__dirname, 'public', page[0])), page[1]);
     if (req.method === 'POST' && path === '/api/rooms') {
-      const room = {id:token(), key:token(), guests:new Map(), hostSalary:0, currency:'USD', status:'ready', started:null, elapsed:0, cost:0, rate:0};
+      const room = {id:token(), key:token(), guests:0, submissions:new Set(), guestAnnualTotal:0, hostSalary:0, hostIncluded:false, sample:false, currency:'USD', status:'ready', started:null, elapsed:0, cost:0, rate:null};
       rooms.set(room.id, room);
       return send(res, 201, {...view(room, Date.now()), key:room.key});
     }
@@ -97,7 +99,7 @@ http.createServer(async (req, res) => {
     const room = match && rooms.get(match[1]);
     if (!room) return send(res, 404, {error:'This meeting is unavailable. Ask your host for a new link.'});
     const action = match[2];
-    if (req.method === 'GET' && action === 'join') return send(res, 200, {currency:room.currency, status:room.status});
+    if (req.method === 'GET' && action === 'join') return send(res, 200, {currency:room.currency, status:room.status, sample:room.sample});
     const isHost = req.headers.authorization === 'Bearer ' + room.key;
     if (req.method === 'GET' && isHost) {
       if (action === 'qr') {
@@ -109,37 +111,54 @@ http.createServer(async (req, res) => {
     if (req.method !== 'POST') return send(res, 405, {error:'Method unavailable.'});
     if (action !== 'join' && !isHost) return send(res, 403, {error:'Host access required.'});
     const data = await body(req);
+    if (rooms.get(room.id) !== room) return send(res, 404, {error:'This meeting has closed.'});
     const now = Date.now();
-    if (room.status === 'finished') throw new Error('This meeting has ended.');
+    if (action === 'finish') {
+      rooms.delete(room.id);
+      return send(res, 200, {downloadable:existsSync(archive)});
+    }
     if (action === 'join') {
+      if (typeof data.submission !== 'string' || !/^[a-f0-9]{32}$/.test(data.submission)) {
+        throw new Error('Reload this page before submitting.');
+      }
+      if (room.submissions.has(data.submission)) return send(res, 200, {accepted:true});
+      if (room.sample) throw new Error('This sample room only uses mock salaries.');
+      if (room.status !== 'ready') throw new Error('Salary entries closed when the timer started.');
       if (data.currency !== room.currency) throw new Error('The meeting currency changed. Reload this page before submitting.');
-      const amount = annualSalary(data);
-      const guest = room.guests.has(data.guest) ? data.guest : token();
-      accrue(room, now);
-      room.guests.set(guest, amount);
-      updateRate(room);
-      return send(res, 200, {guest});
+      room.guestAnnualTotal += annualSalary(data);
+      room.submissions.add(data.submission);
+      room.guests++;
+      return send(res, 200, {accepted:true});
     }
     if (action === 'salary') {
-      const amount = annualSalary(data, {allowZero: true});
-      accrue(room, now);
-      room.hostSalary = amount;
-      updateRate(room);
+      if (room.status !== 'ready') throw new Error('Salary entries closed when the timer started.');
+      room.hostSalary = annualSalary(data, {allowZero: true});
+      room.hostIncluded = room.hostSalary > 0;
+    } else if (action === 'sample') {
+      if (room.status !== 'ready' || room.guests || room.hostIncluded) throw new Error('Sample data requires an empty room.');
+      room.sample = true;
+      room.guests = sampleMonthlySalaries.length;
+      room.guestAnnualTotal = sampleMonthlySalaries.reduce((total, amount) => total + amount * 12, 0);
     } else if (action === 'currency') {
-      if (room.status !== 'ready' || room.guests.size || room.hostSalary) throw new Error('Currency is locked after a salary is added or the timer starts.');
+      if (room.status !== 'ready' || room.guests || room.hostIncluded) throw new Error('Currency is locked after a salary is added or the timer starts.');
       if (!['USD','EUR','GBP','CAD','AUD','INR','JPY','SGD'].includes(data.currency)) throw new Error('Choose a supported currency.');
       room.currency = data.currency;
     } else if (action === 'start') {
+      if (room.status === 'ready') {
+        // Release one fixed group total so individual submissions cannot be observed as deltas.
+        if (room.guests >= minimumGuests) {
+          room.rate = (room.hostSalary + room.guestAnnualTotal) / annualWorkingHours;
+        }
+        delete room.hostSalary;
+        delete room.guestAnnualTotal;
+      }
       if (room.started === null) room.started = now;
       room.status = 'running';
-    } else if (action === 'pause' || action === 'finish') {
+    } else if (action === 'pause') {
+      if (room.status !== 'running') throw new Error('Start the timer before pausing.');
       accrue(room, now);
       room.started = null;
-      room.status = action === 'finish' ? 'finished' : 'paused';
-      if (action === 'finish') {
-        room.guests = new Map([...room.guests.keys()].map(key => [key, 0]));
-        room.hostSalary = Number(room.hostSalary > 0);
-      }
+      room.status = 'paused';
     } else return send(res, 404, {error:'Unknown action.'});
     return send(res, 200, view(room, now));
   } catch (err) {

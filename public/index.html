@@ -37,9 +37,10 @@
 <section class="card people"><div class="card-heading"><span class="tile" aria-hidden="true">♙</span><div><h2>Participants</h2><p id="count">0 salary entries</p></div></div>
 <div class="actions"><button class="outline" id="host-edit">＋ Add host salary</button><button class="outline" id="sample">Load 10 sample participants</button></div></section>
 </div>
+<p id="privacy-note" class="privacy-note"></p>
 <p id="host-error" class="error" role="status"></p>
 <footer><span>Hourly rate = monthly salary × 12 ÷ 2,080 working hours.</span><a id="install" href="/download">Download host app ↓</a></footer>
-<dialog id="salary-dialog"><form id="host-form"><h2>Host salary</h2><p>Include your time in the meeting cost.</p><label>Monthly salary <span id="host-unit"></span><input id="host-salary" type="number" min="0.01" max="10000000000" step="0.01" required inputmode="decimal"></label><div class="actions"><button type="button" class="outline" id="cancel">Cancel</button><button type="submit" class="primary">Save salary</button></div><button type="button" class="link" id="remove">Remove salary</button><p class="error" id="salary-error" role="status"></p></form></dialog>
+<dialog id="salary-dialog"><form id="host-form"><h2>Host salary</h2><p>Include your time in the meeting cost.</p><label>Monthly salary <span id="host-unit"></span><input id="host-salary" autocomplete="off" type="number" min="0.01" max="10000000000" step="0.01" required inputmode="decimal"></label><div class="actions"><button type="button" class="outline" id="cancel">Cancel</button><button type="submit" class="primary">Save salary</button></div><button type="button" class="link" id="remove">Remove salary</button><p class="error" id="salary-error" role="status"></p></form></dialog>
 </section>
 <dialog id="join-dialog">
 <form id="join-by-id"><h2>Join a room</h2><p>Enter the room ID shared by your host.</p>
@@ -48,8 +49,8 @@
 </form></dialog>
 <section id="guest" class="guest card" hidden>
 <span class="tile" aria-hidden="true">▦</span><h1>Join the meeting</h1>
-<p id="guest-description">Enter your monthly salary to include your time in the meeting cost. The host sees the combined rate.</p>
-<form id="guest-form"><label>Monthly salary <span id="guest-unit"></span><input id="guest-salary" type="number" min="0.01" max="10000000000" step="0.01" required inputmode="decimal" placeholder="e.g. 5200"></label><button class="primary" id="submit-salary" disabled>Add my salary</button></form>
+<p id="guest-description">Enter your monthly salary to include your time in the meeting cost. No name or account is collected. Your entry is added to the room total.</p>
+<form id="guest-form"><label>Monthly salary <span id="guest-unit"></span><input id="guest-salary" autocomplete="off" type="number" min="0.01" max="10000000000" step="0.01" required inputmode="decimal" placeholder="e.g. 5200"></label><button class="primary" id="submit-salary" disabled>Add my salary</button></form>
 <p class="error" id="guest-error" role="status"></p><p class="success" id="guest-ok" role="status"></p>
 </section>
 </main>

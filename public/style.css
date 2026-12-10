@@ -3,3 +3,5 @@
 .preview-download{display:inline-block;margin-top:20px;text-decoration:none}.invite:has(.preview-download:not([hidden])) .invite-note{max-width:240px;margin:12px auto;line-height:1.5}
 .nav-actions{display:flex;gap:7px}.room-id{display:flex;align-items:center;gap:8px;margin-top:12px;text-align:left}.room-id label{flex:none;font-size:12px;font-weight:700;color:var(--muted)}.room-id input{min-width:0;margin:0;padding:7px;font:12px ui-monospace,monospace;background:#f8f8fb}
 @media(max-width:400px){.brand{font-size:17px;gap:6px}.logo{width:29px;height:29px}.nav-actions .small{font-size:12px;padding-inline:7px}}
+
+.privacy-note{margin-top:12px;font-size:13px;color:var(--muted)}
