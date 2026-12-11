@@ -14,6 +14,20 @@ const remoteUrl = process.env.ANALYTICS_REDIS_URL?.replace(/\/$/, '');
 const remoteToken = process.env.ANALYTICS_REDIS_TOKEN;
 const remoteConfigured = Boolean(remoteUrl || remoteToken);
 const memory = new Map();
+const excludedInMemory = new Set();
+const excludedKey = 'burnrate:analytics:v1:excluded';
+const recordScript = `
+if ARGV[2] ~= '' and redis.call('SISMEMBER', KEYS[3], ARGV[2]) == 1 then
+  return 0
+end
+redis.call('HINCRBY', KEYS[1], ARGV[1], 1)
+redis.call('EXPIRE', KEYS[1], ARGV[3])
+if ARGV[1] == 'views' and ARGV[2] ~= '' then
+  redis.call('SADD', KEYS[2], ARGV[2])
+  redis.call('EXPIRE', KEYS[2], ARGV[3])
+end
+return 1
+`;
 let lastStoreWarning = -Infinity;
 
 function digest(value) {
@@ -61,19 +75,18 @@ function pruneMemory() {
 function record(event, req) {
   if (!expectedCredential) return;
   const day = dateKey();
-  const visitor = event === 'views' ? ipDigest(req) : null;
+  const visitor = ipDigest(req);
   if (!remoteConfigured) {
+    if (excludedInMemory.has(visitor)) return;
     pruneMemory();
     if (!memory.has(day)) memory.set(day, {counts:{}, visitors:new Set()});
     const entry = memory.get(day);
     entry.counts[event] = (entry.counts[event] ?? 0) + 1;
-    if (visitor) entry.visitors.add(visitor);
+    if (event === 'views' && visitor) entry.visitors.add(visitor);
     return;
   }
-  const [counts, visitors] = keys(day);
-  const commands = [['HINCRBY', counts, event, 1], ['EXPIRE', counts, ttl]];
-  if (visitor) commands.push(['SADD', visitors, visitor], ['EXPIRE', visitors, ttl]);
-  void pipeline(commands).catch(() => {
+  const command = ['EVAL', recordScript, 3, ...keys(day), excludedKey, event, visitor ?? '', ttl];
+  void pipeline([command]).catch(() => {
     if (Date.now() - lastStoreWarning >= 60000) {
       lastStoreWarning = Date.now();
       console.warn('Could not record BurnRate analytics.');
@@ -90,7 +103,8 @@ async function report() {
     const [counts, visitors] = keys(day);
     return [['HMGET', counts, ...counters], ['SMEMBERS', visitors]];
   });
-  const results = remoteConfigured ? await pipeline(commands) : null;
+  const results = remoteConfigured ? await pipeline([...commands, ['SMEMBERS', excludedKey]]) : null;
+  const excluded = results ? new Set(results.at(-1)) : excludedInMemory;
   for (const [index, day] of days.entries()) {
     const entry = memory.get(day);
     const counts = results
@@ -100,6 +114,7 @@ async function report() {
     const [views, created, started, completed] = counts.map(value => Number(value ?? 0));
     let unique = 0;
     for (const visitor of visitors) {
+      if (excluded.has(visitor)) continue;
       unique++;
       if (seen.has(visitor)) returning.add(visitor);
       seen.add(visitor);
@@ -107,10 +122,15 @@ async function report() {
     daily.push({day, views, created, started, completed, unique});
   }
   const totals = Object.fromEntries(counters.map(event => [event, daily.reduce((sum, row) => sum + row[event], 0)]));
-  return {daily, totals, unique:seen.size, returning:returning.size};
+  return {daily, totals, unique:seen.size, returning:returning.size, excluded};
 }
 
-function dashboard({daily, totals, unique, returning}) {
+function dashboard({daily, totals, unique, returning, excluded}, visitor) {
+  const exclusion = !visitor
+    ? '<p>BurnRate could not detect your current IP.</p>'
+    : excluded.has(visitor)
+      ? '<p role="status"><strong>This IP is excluded.</strong> Future visits and room activity from this IP won’t count.</p>'
+      : '<form method="post"><button class="outline" type="submit">Exclude this IP</button></form>';
   const metrics = [
     ['Page visits', totals.views], ['Approx. visitors', unique], ['Returned on another day', returning],
     ['Rooms created', totals.created], ['Meetings started', totals.started], ['Meetings completed', totals.completed]
@@ -120,7 +140,12 @@ function dashboard({daily, totals, unique, returning}) {
 <meta name="robots" content="noindex, nofollow"><title>BurnRate Analytics</title><link rel="stylesheet" href="/style.css"></head>
 <body><header class="top"><div class="shell bar"><span class="brand">BurnRate</span></div></header>
 <main class="shell analytics"><h1>Analytics</h1><p>Last 30 days · UTC</p>
-${remoteConfigured ? '' : '<p class="analytics-notice">Temporary counters reset when the server restarts. Connect persistent storage to retain analytics.</p>'}
+${remoteConfigured ? '' : '<p class="analytics-notice">Temporary counters and IP exclusions reset when the server restarts. Connect persistent storage to retain them.</p>'}
+<section class="analytics-exclude card" aria-labelledby="exclude-title">
+<h2 id="exclude-title">Exclude your own activity</h2>
+${exclusion}
+<p>Exclusion applies to everyone sharing this IP. Earlier visits and room activity stay in the totals. Approximate visitor and repeat visitor counts remove this IP from previous days, too.</p>
+</section>
 <dl class="analytics-grid">${metrics.map(([label, value]) => `<div class="card"><dt>${label}</dt><dd>${value.toLocaleString('en')}</dd></div>`).join('')}</dl>
 <p>Visits count page loads. Repeat visitors are IP hashes seen on more than one day. Shared networks and changing IP addresses make these estimates approximate. Room counts include all rooms created. Starts and completions exclude sample meetings.</p>
 <div class="analytics-table"><table><caption>Daily activity</caption>
@@ -131,15 +156,31 @@ ${remoteConfigured ? '' : '<p class="analytics-notice">Temporary counters reset 
 
 async function serve(req, res, send) {
   res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
-  res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'self'; font-src 'self'; frame-ancestors 'none'; base-uri 'none'");
+  res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'self'; font-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
   if (!expectedCredential) return send(res, 404, 'Not found.', 'text/plain; charset=utf-8');
-  if (!['GET', 'HEAD'].includes(req.method)) return send(res, 405, 'Method unavailable.', 'text/plain; charset=utf-8');
+  if (!['GET', 'HEAD', 'POST'].includes(req.method)) return send(res, 405, 'Method unavailable.', 'text/plain; charset=utf-8');
   if (!authorized(req)) {
     res.setHeader('WWW-Authenticate', 'Basic realm="BurnRate Analytics", charset="UTF-8"');
     return send(res, 401, 'Authentication required.', 'text/plain; charset=utf-8');
   }
   try {
-    return send(res, 200, dashboard(await report()), 'text/html; charset=utf-8');
+    const visitor = ipDigest(req);
+    if (req.method === 'POST') {
+      const protocol = req.socket.encrypted || (process.env.RENDER === 'true' && req.headers['x-forwarded-proto'] === 'https') ? 'https' : 'http';
+      const origin = req.headers.origin;
+      const ownOrigin = req.headers.host && origin === protocol + '://' + req.headers.host;
+      // A same-origin form can send Origin: null because the page uses no-referrer.
+      const sameOriginForm = (!origin || origin === 'null') && req.headers['sec-fetch-site'] === 'same-origin';
+      if (!ownOrigin && !sameOriginForm) {
+        return send(res, 403, 'Submit the form from the analytics page.', 'text/plain; charset=utf-8');
+      }
+      if (!visitor) return send(res, 400, 'BurnRate could not detect your current IP.', 'text/plain; charset=utf-8');
+      if (remoteConfigured) await pipeline([['SADD', excludedKey, visitor]]);
+      else excludedInMemory.add(visitor);
+      res.setHeader('Location', dashboardPath);
+      return send(res, 303, '', 'text/plain; charset=utf-8');
+    }
+    return send(res, 200, dashboard(await report(), visitor), 'text/html; charset=utf-8');
   } catch {
     return send(res, 503, 'Analytics storage is unavailable.', 'text/plain; charset=utf-8');
   }

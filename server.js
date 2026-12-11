@@ -101,7 +101,7 @@ http.createServer(async (req, res) => {
     if (req.method === 'POST' && path === '/api/rooms') {
       const room = {id:token(), key:token(), guests:0, submissions:new Set(), resultWaiters:new Map(), guestAnnualTotal:0, sample:false, currency:'USD', status:'ready', started:null, elapsed:0, cost:0, rate:null, costMultiplier:randomInt(9500, 10501) / 10000};
       rooms.set(room.id, room);
-      analytics.record('created');
+      analytics.record('created', req);
       return send(res, 201, {...view(room, Date.now()), key:room.key});
     }
     const match = /^\/api\/rooms\/([\w-]+)(?:\/([a-z]+))?$/.exec(path);
@@ -126,7 +126,7 @@ http.createServer(async (req, res) => {
       const {currency, cost, elapsed} = view(room, now);
       const summary = {currency, cost};
       rooms.delete(room.id);
-      if (!room.sample && room.status !== 'ready') analytics.record('completed');
+      if (!room.sample && room.status !== 'ready') analytics.record('completed', req);
       for (const waiter of room.resultWaiters.values()) send(waiter, 200, {summary});
       room.resultWaiters.clear();
       return send(res, 200, {summary, elapsed, downloadable:existsSync(archive)});
@@ -187,7 +187,7 @@ http.createServer(async (req, res) => {
       room.currency = data.currency;
     } else if (action === 'start') {
       if (room.status === 'ready') {
-        if (!room.sample) analytics.record('started');
+        if (!room.sample) analytics.record('started', req);
         // Release one fixed group total so individual submissions cannot be observed as deltas.
         if (room.guests >= minimumGuests) {
           room.rate = room.guestAnnualTotal / annualWorkingHours;
