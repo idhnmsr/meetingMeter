@@ -5,6 +5,7 @@ const { randomBytes } = require('node:crypto');
 const { networkInterfaces } = require('node:os');
 const { join } = require('node:path');
 const QRCode = require('qrcode');
+const analytics = require('./analytics');
 
 const port = Number(process.env.PORT || 3000);
 const rooms = new Map();
@@ -27,11 +28,10 @@ async function body(req) {
   return JSON.parse(input || '{}');
 }
 
-function annualSalary(data, {allowZero = false} = {}) {
+function annualSalary(data) {
   // Keep the original API field in annual units for older clients.
   const monthly = Object.hasOwn(data, 'monthlySalary');
   const value = monthly ? data.monthlySalary : data.salary;
-  if (allowZero && value === 0) return 0;
   if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0 || value > 1e10) {
     throw new Error('Enter a salary greater than 0 and no more than 10 billion.');
   }
@@ -52,7 +52,7 @@ function view(room, now) {
   const precision = room.currency === 'JPY' ? 0 : 2;
   return {
     id: room.id, currency: room.currency, downloadable: existsSync(archive), guests: room.guests,
-    hostIncluded: room.hostIncluded, minimumGuests, sample: room.sample, status: room.status, elapsed: room.elapsed + extra,
+    minimumGuests, sample: room.sample, status: room.status, elapsed: room.elapsed + extra,
     cost: room.rate === null ? null : Number(cost.toFixed(precision))
   };
 }
@@ -85,16 +85,22 @@ http.createServer(async (req, res) => {
   try {
     const url = new URL(req.url, 'http://localhost');
     const path = url.pathname;
+    if (path === analytics.dashboardPath) return await analytics.serve(req, res, send);
     if (req.method === 'GET' && path === '/download') {
       const data = await readFile(archive);
       res.setHeader('Content-Disposition', 'attachment; filename="meeting-meter.zip"');
       return send(res, 200, data, 'application/zip');
     }
     const page = pages[path] || (/^\/join\/[\w-]+$/.test(path) && pages['/']);
-    if (req.method === 'GET' && page) return send(res, 200, await readFile(join(__dirname, 'public', page[0])), page[1]);
+    if (req.method === 'GET' && page) {
+      const content = await readFile(join(__dirname, 'public', page[0]));
+      if (page[0] === 'index.html') analytics.record('views', req);
+      return send(res, 200, content, page[1]);
+    }
     if (req.method === 'POST' && path === '/api/rooms') {
-      const room = {id:token(), key:token(), guests:0, submissions:new Set(), resultWaiters:new Map(), guestAnnualTotal:0, hostSalary:0, hostIncluded:false, sample:false, currency:'USD', status:'ready', started:null, elapsed:0, cost:0, rate:null};
+      const room = {id:token(), key:token(), guests:0, submissions:new Set(), resultWaiters:new Map(), guestAnnualTotal:0, sample:false, currency:'USD', status:'ready', started:null, elapsed:0, cost:0, rate:null};
       rooms.set(room.id, room);
+      analytics.record('created');
       return send(res, 201, {...view(room, Date.now()), key:room.key});
     }
     const match = /^\/api\/rooms\/([\w-]+)(?:\/([a-z]+))?$/.exec(path);
@@ -119,6 +125,7 @@ http.createServer(async (req, res) => {
       const {currency, cost, elapsed} = view(room, now);
       const summary = {currency, cost};
       rooms.delete(room.id);
+      if (!room.sample && room.status !== 'ready') analytics.record('completed');
       for (const waiter of room.resultWaiters.values()) send(waiter, 200, {summary});
       room.resultWaiters.clear();
       return send(res, 200, {summary, elapsed, downloadable:existsSync(archive)});
@@ -154,26 +161,22 @@ http.createServer(async (req, res) => {
       room.guests++;
       return send(res, 200, {accepted:true});
     }
-    if (action === 'salary') {
-      if (room.status !== 'ready') throw new Error('Salary entries closed when the timer started.');
-      room.hostSalary = annualSalary(data, {allowZero: true});
-      room.hostIncluded = room.hostSalary > 0;
-    } else if (action === 'sample') {
-      if (room.status !== 'ready' || room.guests || room.hostIncluded) throw new Error('Sample data requires an empty room.');
+    if (action === 'sample') {
+      if (room.status !== 'ready' || room.guests) throw new Error('Sample data requires an empty room.');
       room.sample = true;
       room.guests = sampleMonthlySalaries.length;
       room.guestAnnualTotal = sampleMonthlySalaries.reduce((total, amount) => total + amount * 12, 0);
     } else if (action === 'currency') {
-      if (room.status !== 'ready' || room.guests || room.hostIncluded) throw new Error('Currency is locked after a salary is added or the timer starts.');
+      if (room.status !== 'ready' || room.guests) throw new Error('Currency is locked after a salary is added or the timer starts.');
       if (!['USD','EUR','GBP','CAD','AUD','INR','JPY','SGD'].includes(data.currency)) throw new Error('Choose a supported currency.');
       room.currency = data.currency;
     } else if (action === 'start') {
       if (room.status === 'ready') {
+        if (!room.sample) analytics.record('started');
         // Release one fixed group total so individual submissions cannot be observed as deltas.
         if (room.guests >= minimumGuests) {
-          room.rate = (room.hostSalary + room.guestAnnualTotal) / annualWorkingHours;
+          room.rate = room.guestAnnualTotal / annualWorkingHours;
         }
-        delete room.hostSalary;
         delete room.guestAnnualTotal;
       }
       if (room.started === null) room.started = now;

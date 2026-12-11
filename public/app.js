@@ -31,19 +31,14 @@ function show(state) {
   $('cost').textContent = state.cost === null ? '—' : money(state.cost, state.currency);
   $('cost-label-text').textContent = state.status === 'finished' ? 'FINAL MEETING COST' : 'MEETING COST';
   $('copy-result').hidden = state.status !== 'finished' || state.cost === null;
-  const {status, guests, hostIncluded, currency, minimumGuests} = state;
+  const {status, guests, currency, minimumGuests} = state;
   $('status').textContent = {ready:'Ready',running:'Running',paused:'Paused',finished:'Ended'}[status];
   $('status').dataset.state = status;
-  const total = guests + Number(hostIncluded);
-  $('count').textContent = total + (total === 1 ? ' salary entry' : ' salary entries') + (hostIncluded ? ' · Host included' : '');
+  $('count').textContent = guests + (guests === 1 ? ' salary entry' : ' salary entries');
   $('currency').value = currency;
-  $('currency').disabled = busy || status !== 'ready' || total > 0;
-  $('host-unit').textContent = '(' + currency + ')';
-  $('host-edit').textContent = hostIncluded ? 'Edit host salary' : '＋ Add host salary (optional)';
-  $('sample').hidden = total > 0 || status !== 'ready';
+  $('currency').disabled = busy || status !== 'ready' || guests > 0;
+  $('sample').hidden = guests > 0 || status !== 'ready';
   $('sample').disabled = busy;
-  $('host-edit').disabled = busy || status !== 'ready';
-  $('remove').hidden = !hostIncluded;
   $('start').textContent = {ready:'▶ Start timer',running:'Ⅱ Pause timer',paused:'▶ Resume timer',finished:'Meeting ended'}[status];
   $('start').disabled = busy || status === 'finished';
   $('finish').disabled = busy || status === 'finished';
@@ -51,8 +46,11 @@ function show(state) {
   const inviteClosed = status !== 'ready' || state.sample;
   $('room-id-row').hidden = isPreview || inviteClosed;
   $('copy').disabled = !inviteLink || inviteClosed;
+  $('open-invite').hidden = !inviteLink || inviteClosed;
+  if (inviteLink && !inviteClosed) $('open-invite').href = inviteLink;
+  else $('open-invite').removeAttribute('href');
   $('qr').hidden = inviteClosed;
-  const inviteHint = isPreview ? 'Run the downloaded app on the same Wi-Fi as participants to generate a QR code they can scan.' : 'The host can also use this QR to submit anonymously.';
+  const inviteHint = isPreview ? 'Run the downloaded app on the same Wi-Fi as participants to generate a QR code they can scan.' : 'Everyone, including the host, uses the QR code or invite link.';
   $('invite-note').textContent = state.sample ? 'This sample room uses mock salaries.' : inviteClosed ? 'Salary entry is closed.' : inviteHint;
   $('privacy-note').textContent = status === 'finished' && state.cost === null
     ? 'No meeting cost was available to share.'
@@ -74,20 +72,18 @@ function clearRoom(downloadable = snapshot?.downloadable, summary, elapsed = 0) 
   current = null;
   inviteLink = '';
   $('qr').removeAttribute('src');
-  $('host-salary').value = '';
   $('host-error').textContent = '';
-  if ($('salary-dialog').open) $('salary-dialog').close();
   $('copy-result').textContent = 'Copy final cost';
-  show({id:'', currency:summary?.currency ?? 'USD', downloadable, guests:0, hostIncluded:false,
+  show({id:'', currency:summary?.currency ?? 'USD', downloadable, guests:0,
     status:'finished', elapsed, cost:summary?.cost ?? null});
 }
 
-async function command(action, data = {}, errorId = 'host-error') {
+async function command(action, data = {}) {
   if (!current || busy) return false;
   busy = true;
   revision++;
   show(snapshot);
-  $(errorId).textContent = '';
+  $('host-error').textContent = '';
   try {
     const state = await api('/' + current.id + '/' + action, {method:'POST', data, key:current.key});
     if (action === 'finish') clearRoom(state.downloadable, state.summary, state.elapsed);
@@ -95,7 +91,7 @@ async function command(action, data = {}, errorId = 'host-error') {
     return true;
   } catch (error) {
     if (error.status === 404) clearRoom();
-    else $(errorId).textContent = error.message;
+    else $('host-error').textContent = error.message;
     return false;
   } finally {
     busy = false;
@@ -263,7 +259,7 @@ function hostPage() {
   $('currency').append(...currencies.map(code => new Option(code,code)));
   $('new').onclick = async () => {
     if (current) {
-      if ((snapshot.status !== 'ready' || snapshot.guests || snapshot.hostIncluded) &&
+      if ((snapshot.status !== 'ready' || snapshot.guests) &&
           !confirm('Delete this room and its data, then create a new room?')) return;
       if (!await command('finish') && current) return;
     }
@@ -277,26 +273,6 @@ function hostPage() {
   };
   $('finish').onclick = () => { if (confirm('Close this room and delete the meeting data?')) command('finish'); };
   $('currency').onchange = event => command('currency',{currency:event.target.value});
-  $('host-edit').onclick = () => {
-    if (!snapshot) return;
-    $('host-salary').value = '';
-    $('salary-error').textContent = '';
-    $('salary-dialog').showModal();
-  };
-  $('cancel').onclick = () => $('salary-dialog').close();
-  $('salary-dialog').onclose = () => { $('host-salary').value = ''; };
-  $('host-form').onsubmit = async event => {
-    event.preventDefault();
-    const monthlySalary = $('host-salary').valueAsNumber;
-    if (await command('salary',{monthlySalary},'salary-error')) {
-      $('salary-dialog').close();
-    }
-  };
-  $('remove').onclick = async () => {
-    if (await command('salary',{monthlySalary:0},'salary-error')) {
-      $('salary-dialog').close();
-    }
-  };
   $('copy-result').onclick = async () => {
     const text = 'Final meeting cost: ' + money(snapshot.cost, snapshot.currency) + ' (' + snapshot.currency + ')';
     try {
