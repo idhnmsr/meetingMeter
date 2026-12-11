@@ -1,5 +1,6 @@
-const currencies = ['USD', 'EUR', 'GBP', 'CAD', 'AUD', 'INR', 'JPY', 'SGD'];
-const rateUrl = 'https://api.frankfurter.dev/v1/latest?base=EUR&symbols=USD,GBP,CAD,AUD,INR,JPY,SGD';
+const currencies = ['USD', 'EUR', 'GBP', 'CAD', 'AUD', 'INR', 'JPY', 'SGD', 'IDR', 'VND'];
+const quotes = currencies.filter(code => code !== 'EUR');
+const rateUrl = 'https://api.frankfurter.dev/v2/rates?base=EUR&quotes=' + quotes.join(',');
 const maxRateAge = 7 * 86400000;
 let cached;
 let pending;
@@ -7,16 +8,20 @@ let pending;
 async function loadRates() {
   const response = await fetch(rateUrl, {signal:AbortSignal.timeout(5000)});
   if (!response.ok) throw new Error('Exchange rate service unavailable.');
-  const data = await response.json();
-  const date = Date.parse(data.date);
-  if (data.base !== 'EUR' || !Number.isFinite(date) || Date.now() - date > maxRateAge) {
-    throw new Error('Exchange rates are out of date.');
+  const rows = await response.json();
+  if (!Array.isArray(rows)) throw new Error('Exchange rates are incomplete.');
+  const rates = {EUR:1};
+  const now = Date.now();
+  let oldest = now;
+  for (const {base, quote, rate, date} of rows) {
+    const timestamp = Date.parse(date);
+    if (base !== 'EUR' || !quotes.includes(quote) || !Number.isFinite(rate) || rate <= 0 ||
+        !Number.isFinite(timestamp) || now - timestamp > maxRateAge) continue;
+    rates[quote] = rate;
+    oldest = Math.min(oldest, timestamp);
   }
-  const rates = {EUR:1, ...data.rates};
-  if (rates.EUR !== 1 || !currencies.every(code => Number.isFinite(rates[code]) && rates[code] > 0)) {
-    throw new Error('Exchange rates are incomplete.');
-  }
-  cached = {rates, date, loadedAt:Date.now()};
+  if (!quotes.every(code => Object.hasOwn(rates, code))) throw new Error('Exchange rates are incomplete or out of date.');
+  cached = {rates, date:oldest, loadedAt:now};
   return rates;
 }
 

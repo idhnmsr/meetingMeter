@@ -50,7 +50,7 @@ function accrue(room, now) {
 function view(room, now) {
   const extra = room.started === null ? 0 : Math.max(0, (now - room.started) / 1000);
   const cost = (room.cost + extra * (room.rate ?? 0) / 3600) * room.costMultiplier;
-  const precision = room.currency === 'JPY' ? 0 : 2;
+  const precision = ['JPY', 'VND'].includes(room.currency) ? 0 : 2;
   return {
     id: room.id, currency: room.currency, downloadable: existsSync(archive), guests: room.guests,
     minimumGuests, sample: room.sample, status: room.status, elapsed: room.elapsed + extra,

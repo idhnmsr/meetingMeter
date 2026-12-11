@@ -1,5 +1,5 @@
 const $ = id => document.getElementById(id);
-const currencies = ['USD','EUR','GBP','CAD','AUD','INR','JPY','SGD'];
+const currencies = ['USD','EUR','GBP','CAD','AUD','INR','JPY','SGD','IDR','VND'];
 const roomId = /^\/join\/([\w-]+)$/.exec(location.pathname)?.[1];
 let current, snapshot, stamped, inviteLink, busy, installEvent, revision = 0;
 const isPreview = location.hostname.endsWith(".preview.chatgpt.site");
