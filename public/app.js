@@ -22,14 +22,14 @@ function drawClock() {
 }
 
 function money(amount, currency) {
-  return new Intl.NumberFormat(undefined,{style:'currency',currency}).format(amount);
+  return new Intl.NumberFormat(undefined,{style:'currency',currency,currencyDisplay:'code'}).format(amount);
 }
 
 function show(state) {
   snapshot = state;
   stamped = performance.now();
   $('cost').textContent = state.cost === null ? '—' : money(state.cost, state.currency);
-  $('cost-label-text').textContent = state.status === 'finished' ? 'FINAL MEETING COST' : 'MEETING COST';
+  $('cost-label-text').textContent = state.status === 'finished' ? 'FINAL ESTIMATED COST' : 'ESTIMATED MEETING COST';
   $('copy-result').hidden = state.status !== 'finished' || state.cost === null;
   const {status, guests, currency, minimumGuests} = state;
   $('status').textContent = {ready:'Ready',running:'Running',paused:'Paused',finished:'Ended'}[status];
@@ -172,7 +172,10 @@ async function guestPage() {
     const state = await api(path);
     if (state.sample) throw new Error('This sample room only uses mock salaries.');
     if (state.status !== 'ready') throw new Error('Salary entries closed when the timer started.');
-    $('guest-unit').textContent = '(' + state.currency + ')';
+    const salaryCurrency = $('guest-currency');
+    salaryCurrency.append(...currencies.map(code => new Option(code,code)));
+    salaryCurrency.value = state.currency;
+    $('guest-display-currency').textContent = state.currency;
     // This random receipt is held only in this page and prevents double-counting retries.
     const submission = Array.from(crypto.getRandomValues(new Uint8Array(16)),
       byte => byte.toString(16).padStart(2, '0')).join('');
@@ -182,7 +185,7 @@ async function guestPage() {
       $('guest-error').textContent = '';
       $('submit-salary').disabled = true;
       try {
-        await api(path,{method:'POST',data:{submission,currency:state.currency,monthlySalary:$('guest-salary').valueAsNumber}});
+        await api(path,{method:'POST',data:{submission,salaryCurrency:salaryCurrency.value,monthlySalary:$('guest-salary').valueAsNumber}});
         $('guest-salary').value = '';
         $('guest-form').hidden = true;
         $('guest-ok').textContent = 'Your salary was included anonymously. Keep this page open to see the final cost.';
@@ -274,7 +277,7 @@ function hostPage() {
   $('finish').onclick = () => { if (confirm('Close this room and delete the meeting data?')) command('finish'); };
   $('currency').onchange = event => command('currency',{currency:event.target.value});
   $('copy-result').onclick = async () => {
-    const text = 'Final meeting cost: ' + money(snapshot.cost, snapshot.currency) + ' (' + snapshot.currency + ')';
+    const text = 'Final estimated meeting cost: ' + money(snapshot.cost, snapshot.currency);
     try {
       await navigator.clipboard.writeText(text);
       $('copy-result').textContent = 'Copied';

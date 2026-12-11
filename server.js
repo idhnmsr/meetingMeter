@@ -1,11 +1,12 @@
 const http = require('node:http');
 const { existsSync } = require('node:fs');
 const { readFile } = require('node:fs/promises');
-const { randomBytes } = require('node:crypto');
+const { randomBytes, randomInt } = require('node:crypto');
 const { networkInterfaces } = require('node:os');
 const { join } = require('node:path');
 const QRCode = require('qrcode');
 const analytics = require('./analytics');
+const { currencies, exchangeRates } = require('./exchange');
 
 const port = Number(process.env.PORT || 3000);
 const rooms = new Map();
@@ -48,7 +49,7 @@ function accrue(room, now) {
 
 function view(room, now) {
   const extra = room.started === null ? 0 : Math.max(0, (now - room.started) / 1000);
-  const cost = room.cost + extra * (room.rate ?? 0) / 3600;
+  const cost = (room.cost + extra * (room.rate ?? 0) / 3600) * room.costMultiplier;
   const precision = room.currency === 'JPY' ? 0 : 2;
   return {
     id: room.id, currency: room.currency, downloadable: existsSync(archive), guests: room.guests,
@@ -98,7 +99,7 @@ http.createServer(async (req, res) => {
       return send(res, 200, content, page[1]);
     }
     if (req.method === 'POST' && path === '/api/rooms') {
-      const room = {id:token(), key:token(), guests:0, submissions:new Set(), resultWaiters:new Map(), guestAnnualTotal:0, sample:false, currency:'USD', status:'ready', started:null, elapsed:0, cost:0, rate:null};
+      const room = {id:token(), key:token(), guests:0, submissions:new Set(), resultWaiters:new Map(), guestAnnualTotal:0, sample:false, currency:'USD', status:'ready', started:null, elapsed:0, cost:0, rate:null, costMultiplier:randomInt(9500, 10501) / 10000};
       rooms.set(room.id, room);
       analytics.record('created');
       return send(res, 201, {...view(room, Date.now()), key:room.key});
@@ -155,8 +156,22 @@ http.createServer(async (req, res) => {
       if (room.submissions.has(data.submission)) return send(res, 200, {accepted:true});
       if (room.sample) throw new Error('This sample room only uses mock salaries.');
       if (room.status !== 'ready') throw new Error('Salary entries closed when the timer started.');
-      if (data.currency !== room.currency) throw new Error('The meeting currency changed. Reload this page before submitting.');
-      room.guestAnnualTotal += annualSalary(data);
+      if (!Object.hasOwn(data, 'salaryCurrency') && data.currency !== room.currency) {
+        throw new Error('The meeting currency changed. Reload this page before submitting.');
+      }
+      const currency = data.salaryCurrency ?? data.currency;
+      if (!currencies.includes(currency)) throw new Error('Choose a supported salary currency.');
+      const amount = annualSalary(data);
+      if (currency !== room.currency && !room.exchangeRates) {
+        const rates = await exchangeRates();
+        if (rooms.get(room.id) !== room) return send(res, 404, {error:'This meeting has closed.'});
+        if (room.submissions.has(data.submission)) return send(res, 200, {accepted:true});
+        if (room.sample) throw new Error('This sample room only uses mock salaries.');
+        if (room.status !== 'ready') throw new Error('Salary entries closed when the timer started.');
+        room.exchangeRates ??= rates;
+      }
+      const converted = currency === room.currency ? amount : amount * room.exchangeRates[room.currency] / room.exchangeRates[currency];
+      room.guestAnnualTotal += converted;
       room.submissions.add(data.submission);
       room.guests++;
       return send(res, 200, {accepted:true});
@@ -168,7 +183,7 @@ http.createServer(async (req, res) => {
       room.guestAnnualTotal = sampleMonthlySalaries.reduce((total, amount) => total + amount * 12, 0);
     } else if (action === 'currency') {
       if (room.status !== 'ready' || room.guests) throw new Error('Currency is locked after a salary is added or the timer starts.');
-      if (!['USD','EUR','GBP','CAD','AUD','INR','JPY','SGD'].includes(data.currency)) throw new Error('Choose a supported currency.');
+      if (!currencies.includes(data.currency)) throw new Error('Choose a supported currency.');
       room.currency = data.currency;
     } else if (action === 'start') {
       if (room.status === 'ready') {
